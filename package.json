@@ -13,7 +13,12 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
     "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
-    "test:ci": "node --experimental-vm-modules node_modules/jest/bin/jest.js --ci --maxWorkers=2"
+    "test:ci": "node --experimental-vm-modules node_modules/jest/bin/jest.js --ci --maxWorkers=2",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:debug": "playwright test --debug",
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -24,6 +29,7 @@
   "devDependencies": {
     "@babel/preset-react": "^8.1.5",
     "@babel/preset-typescript": "^8.1.8",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@tailwindcss/typography": "^0.5.20",
     "@testing-library/jest-dom": "^8.0.0",
