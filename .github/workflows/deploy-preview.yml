@@ -53,12 +53,12 @@ jobs:
               repo: context.repo.repo,
               issue_number: context.payload.pull_request.number
             })
-            
+
             const previewComment = comments.find(c => c.body.includes('Preview Deployment'))
             const previewUrl = '${{ steps.deploy.outputs.preview-url }}'
-            
+
             const body = `## 🚀 Preview Deployment\n\nYour preview is ready: [${previewUrl}](${previewUrl})\n\n*This comment will be updated on each push.*`
-            
+
             if (previewComment) {
               await github.rest.issues.updateComment({
                 owner: context.repo.owner,

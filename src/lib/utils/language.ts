@@ -30,9 +30,9 @@ export function detectLanguage(code: string): SupportedLanguage | 'unknown' {
     /module\.exports/,
   ];
 
-  if (tsPatterns.some(p => p.test(trimmed))) return 'typescript';
-  if (pyPatterns.some(p => p.test(trimmed))) return 'python';
-  if (jsPatterns.some(p => p.test(trimmed))) return 'javascript';
+  if (tsPatterns.some((p) => p.test(trimmed))) return 'typescript';
+  if (pyPatterns.some((p) => p.test(trimmed))) return 'python';
+  if (jsPatterns.some((p) => p.test(trimmed))) return 'javascript';
 
   return 'unknown';
 }

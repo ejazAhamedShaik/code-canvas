@@ -85,20 +85,20 @@ src/
 
 ## Route Structure
 
-| Route | Description |
-|-------|-------------|
-| `/` | Landing page - API key entry, feature overview |
-| `/dashboard/translate` | Single-model translation workspace |
-| `/dashboard/compare` | Multi-model comparison workspace |
-| `/dashboard/history` | Past translations with search/filter |
+| Route                  | Description                                    |
+| ---------------------- | ---------------------------------------------- |
+| `/`                    | Landing page - API key entry, feature overview |
+| `/dashboard/translate` | Single-model translation workspace             |
+| `/dashboard/compare`   | Multi-model comparison workspace               |
+| `/dashboard/history`   | Past translations with search/filter           |
 
 ## API Endpoints
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/translate` | POST | Translate code between languages |
-| `/api/execute` | POST | Execute code in sandbox (Pyodite/WASM) |
-| `/api/models` | GET | List available models from providers |
+| Endpoint         | Method | Description                            |
+| ---------------- | ------ | -------------------------------------- |
+| `/api/translate` | POST   | Translate code between languages       |
+| `/api/execute`   | POST   | Execute code in sandbox (Pyodite/WASM) |
+| `/api/models`    | GET    | List available models from providers   |
 
 ## Key Features by Folder
 
