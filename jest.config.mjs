@@ -1,13 +1,17 @@
 import createJestConfig from 'next/jest.js';
 
-const config = {
+const baseConfig = {
   testEnvironment: 'jsdom',
   setupFilesAfterSetup: ['<rootDir>/jest.setup.ts'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
   },
-  testMatch: ['**/__tests__/**/*.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
+  testMatch: [
+    '<rootDir>/src/**/__tests__/**/*.[jt]s?(x)',
+    '<rootDir>/src/**/?(*.)+(spec|test).[jt]s?(x)',
+  ],
+  testPathIgnorePatterns: ['<rootDir>/e2e/', '<rootDir>/node_modules/'],
   transform: {
     '^.+\\.(ts|tsx|js|jsx)$': 'babel-jest',
   },
@@ -16,4 +20,14 @@ const config = {
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
 };
 
-export default createJestConfig(config);
+const nextJestConfig = createJestConfig(baseConfig);
+
+export default async () => {
+  const config = await nextJestConfig();
+  config.testPathIgnorePatterns = ['/e2e/', '/node_modules/'];
+  config.testMatch = [
+    '<rootDir>/src/**/__tests__/**/*.[jt]s?(x)',
+    '<rootDir>/src/**/?(*.)+(spec|test).[jt]s?(x)',
+  ];
+  return config;
+};

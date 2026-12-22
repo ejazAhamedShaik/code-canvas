@@ -27,8 +27,8 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@babel/preset-react": "^8.1.5",
-    "@babel/preset-typescript": "^8.1.8",
+    "@babel/preset-react": "^7.29.17",
+    "@babel/preset-typescript": "^7.29.17",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@tailwindcss/typography": "^0.5.20",
