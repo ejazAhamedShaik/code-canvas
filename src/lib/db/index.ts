@@ -19,15 +19,33 @@ export interface ApiKeyRecord {
   updatedAt: number;
 }
 
+export interface SettingsRecord {
+  id: string;
+  value: unknown;
+  updatedAt: number;
+}
+
+export type SettingKey =
+  | 'openrouterApiKey'
+  | 'nvidiaApiKey'
+  | 'selectedModel'
+  | 'theme'
+  | 'editorTheme'
+  | 'fontSize'
+  | 'autoSave'
+  | 'recentLanguages';
+
 class CodeCanvasDB extends Dexie {
   translations!: Table<TranslationRecord>;
   apiKeys!: Table<ApiKeyRecord>;
+  settings!: Table<SettingsRecord>;
 
   constructor() {
     super('CodeCanvasDB');
-    this.version(1).stores({
+    this.version(2).stores({
       translations: '++id, sourceLanguage, targetLanguage, model, timestamp',
       apiKeys: '++id, provider, name, createdAt',
+      settings: 'id, updatedAt',
     });
   }
 }
