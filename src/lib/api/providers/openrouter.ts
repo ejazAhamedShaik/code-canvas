@@ -1,4 +1,6 @@
 import { ProviderAdapter, TranslationRequest, TranslationResponse, ModelInfo } from './provider';
+import { buildTranslationPrompt } from '../prompt-builder';
+import { extractCodeFromResponse } from '../response-parser';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
@@ -43,28 +45,22 @@ export class OpenRouterAdapter implements ProviderAdapter {
   async translate(request: TranslationRequest): Promise<TranslationResponse> {
     const startTime = Date.now();
 
-    const systemPrompt = `You are an expert code translator. Translate the following code from ${request.sourceLanguage} to ${request.targetLanguage}. 
-
-Requirements:
-1. Preserve all functionality and logic exactly
-2. Follow idiomatic conventions of the target language
-3. Include appropriate imports and type annotations
-4. Add comments explaining non-obvious translations
-5. Return ONLY the translated code, no markdown fences, no explanations
-
-Source code:
-\`\`\`${request.sourceLanguage}
-${request.sourceCode}
-\`\`\``;
+    const prompt = buildTranslationPrompt({
+      sourceCode: request.sourceCode,
+      sourceLanguage: request.sourceLanguage,
+      targetLanguage: request.targetLanguage,
+      temperature: request.temperature,
+      maxTokens: request.maxTokens,
+    });
 
     const body: Record<string, unknown> = {
       model: request.model,
       messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: 'Translate this code.' },
+        { role: 'system', content: prompt.system },
+        { role: 'user', content: prompt.user },
       ],
-      temperature: request.temperature ?? 0.3,
-      max_tokens: request.maxTokens ?? 4000,
+      temperature: prompt.temperature,
+      max_tokens: prompt.maxTokens,
     };
 
     const data = await this.request<{
@@ -73,11 +69,12 @@ ${request.sourceCode}
       usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
     }>('/chat/completions', body);
 
-    const translatedCode = data.choices?.[0]?.message?.content ?? '';
+    const rawResponse = data.choices?.[0]?.message?.content ?? '';
+    const translatedCode = extractCodeFromResponse(rawResponse);
     const latencyMs = Date.now() - startTime;
 
     return {
-      translatedCode: this.cleanCodeBlock(translatedCode),
+      translatedCode,
       model: request.model,
       provider: this.providerName,
       usage: data.usage
@@ -144,12 +141,5 @@ ${request.sourceCode}
     } catch {
       return false;
     }
-  }
-
-  private cleanCodeBlock(code: string): string {
-    return code
-      .replace(/^```[\w-]*\n/, '')
-      .replace(/```$/, '')
-      .trim();
   }
 }
