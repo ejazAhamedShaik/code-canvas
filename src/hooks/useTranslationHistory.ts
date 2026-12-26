@@ -2,6 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { db, type TranslationRecord } from '@/lib/db';
 
+export interface ExportData {
+  version: number;
+  exportedAt: number;
+  translations: TranslationRecord[];
+}
+
 export function useTranslationHistory(limit = 50) {
   const [history, setHistory] = useState<TranslationRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -56,6 +62,78 @@ export function useTranslationHistory(limit = 50) {
     setHistory([]);
   }, []);
 
+  const exportHistory = useCallback(async (): Promise<ExportData> => {
+    await db.open();
+    const allRecords = await db.translations.toArray();
+    const exportData: ExportData = {
+      version: 1,
+      exportedAt: Date.now(),
+      translations: allRecords,
+    };
+    return exportData;
+  }, []);
+
+  const importHistory = useCallback(
+    async (data: ExportData, options?: { merge?: boolean; overwriteIds?: boolean }) => {
+      const { merge = true, overwriteIds = false } = options || {};
+
+      if (!data.translations || !Array.isArray(data.translations)) {
+        throw new Error('Invalid import data: missing translations array');
+      }
+
+      if (data.version !== 1) {
+        throw new Error(`Unsupported export version: ${data.version}`);
+      }
+
+      await db.open();
+
+      if (!merge) {
+        await db.translations.clear();
+        setHistory([]);
+      }
+
+      const recordsToImport = data.translations.map((record) =>
+        overwriteIds
+          ? record
+          : Object.fromEntries(Object.entries(record).filter(([k]) => k !== 'id'))
+      );
+
+      await db.translations.bulkPut(recordsToImport as TranslationRecord[]);
+
+      const updatedRecords = await db.translations
+        .orderBy('timestamp')
+        .reverse()
+        .limit(limit)
+        .toArray();
+      setHistory(updatedRecords);
+
+      return recordsToImport.length;
+    },
+    [limit]
+  );
+
+  const downloadExport = useCallback(async () => {
+    const data = await exportHistory();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `code-canvas-history-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, [exportHistory]);
+
+  const handleFileImport = useCallback(
+    async (file: File, options?: { merge?: boolean; overwriteIds?: boolean }) => {
+      const text = await file.text();
+      const data = JSON.parse(text) as ExportData;
+      return importHistory(data, options);
+    },
+    [importHistory]
+  );
+
   const refresh = useCallback(() => {
     loadHistory();
   }, [loadHistory]);
@@ -67,6 +145,10 @@ export function useTranslationHistory(limit = 50) {
     addTranslation,
     deleteTranslation,
     clearHistory,
+    exportHistory,
+    importHistory,
+    downloadExport,
+    handleFileImport,
     refresh,
   };
 }
