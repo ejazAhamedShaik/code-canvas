@@ -1,5 +1,6 @@
 import { MockProviderAdapter } from '../providers/mock';
 import { OpenRouterAdapter } from '../providers/openrouter';
+import { NVIDIAAdapter } from '../providers/nvidia';
 import { TranslationRequest } from '../providers/provider';
 import { TranslationService } from '../translation-service';
 
@@ -142,6 +143,54 @@ describe('Translation Service', () => {
       };
 
       await expect(adapter.translate(request)).rejects.toThrow('OpenRouter API key not configured');
+    });
+  });
+
+  describe('NVIDIAAdapter', () => {
+    it('initializes with provider name', () => {
+      const adapter = new NVIDIAAdapter('test-key');
+      expect(adapter.providerName).toBe('nvidia');
+    });
+
+    it('throws when API key is missing', async () => {
+      const adapter = new NVIDIAAdapter();
+      const request: TranslationRequest = {
+        sourceCode: 'const x = 1;',
+        sourceLanguage: 'javascript',
+        targetLanguage: 'python',
+        model: 'nvidia/nemotron-4-340b-retrieve',
+      };
+
+      await expect(adapter.translate(request)).rejects.toThrow('NVIDIA API key not configured');
+    });
+
+    it('validates non-empty API key', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+      } as Response);
+
+      const adapter = new NVIDIAAdapter('test-key');
+      const isValid = await adapter.validateApiKey('nvapi-test-key');
+      expect(isValid).toBe(true);
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://integrate.api.nvidia.com/v1/models',
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: 'Bearer nvapi-test-key',
+          }),
+        })
+      );
+    });
+
+    it('rejects invalid API key', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+      } as Response);
+
+      const adapter = new NVIDIAAdapter('test-key');
+      const isValid = await adapter.validateApiKey('bad-key');
+      expect(isValid).toBe(false);
     });
   });
 });
