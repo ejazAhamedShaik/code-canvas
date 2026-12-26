@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { useTranslationHistory } from '@/hooks/useTranslationHistory';
 
 export function HistoryImportExport() {
-  const { history, downloadExport, handleFileImport, clearHistory } = useTranslationHistory(0);
+  const { history, downloadExport, handleFileImport, clearHistory, storageError } =
+    useTranslationHistory(0);
   const [isImporting, setIsImporting] = useState(false);
   const [importResult, setImportResult] = useState<{
     success: boolean;
@@ -14,12 +15,28 @@ export function HistoryImportExport() {
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
 
   const handleExport = async () => {
+    if (storageError) {
+      setImportResult({
+        success: false,
+        message: 'Cannot export: ' + storageError.message,
+      });
+      return;
+    }
     await downloadExport();
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (storageError) {
+      setImportResult({
+        success: false,
+        message: 'Cannot import: ' + storageError.message,
+      });
+      e.target.value = '';
+      return;
+    }
 
     setIsImporting(true);
     setImportResult(null);
@@ -55,6 +72,17 @@ export function HistoryImportExport() {
       <h3 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">Import / Export</h3>
 
       <div className="space-y-4">
+        {storageError && (
+          <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-800 dark:bg-yellow-900/20">
+            <h4 className="mb-2 font-medium text-yellow-800 dark:text-yellow-200">
+              Storage Unavailable
+            </h4>
+            <p className="text-sm text-yellow-700 dark:text-yellow-300">
+              {storageError.message}. Import/export is disabled.
+            </p>
+          </div>
+        )}
+
         <div className="rounded-lg bg-gray-50 p-4 dark:bg-gray-700/50">
           <h4 className="mb-2 font-medium">Export History</h4>
           <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
@@ -63,7 +91,7 @@ export function HistoryImportExport() {
           </p>
           <button
             onClick={handleExport}
-            disabled={history.length === 0 || isImporting}
+            disabled={history.length === 0 || isImporting || !!storageError}
             className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Download JSON
@@ -109,7 +137,7 @@ export function HistoryImportExport() {
             type="file"
             accept=".json"
             onChange={handleFileChange}
-            disabled={isImporting}
+            disabled={isImporting || !!storageError}
             className="mt-2 w-full rounded border border-gray-300 bg-white px-3 py-2 text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
           />
 
@@ -118,7 +146,7 @@ export function HistoryImportExport() {
           )}
         </div>
 
-        {importResult && (
+        {!storageError && importResult && (
           <div
             className={`rounded p-3 text-sm ${
               importResult.success
@@ -130,15 +158,17 @@ export function HistoryImportExport() {
           </div>
         )}
 
-        <div className="border-t border-gray-200 pt-4 dark:border-gray-700">
-          <button
-            onClick={handleClear}
-            disabled={history.length === 0 || isImporting}
-            className="w-full rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Clear All History
-          </button>
-        </div>
+        {!storageError && (
+          <div className="border-t border-gray-200 pt-4 dark:border-gray-700">
+            <button
+              onClick={handleClear}
+              disabled={history.length === 0 || isImporting}
+              className="w-full rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Clear All History
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

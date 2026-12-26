@@ -4,10 +4,54 @@ import { useTranslationHistory } from '@/hooks/useTranslationHistory';
 import { format } from 'date-fns';
 
 export function HistoryPanel() {
-  const { history, isLoading, error, deleteTranslation, clearHistory } = useTranslationHistory(100);
+  const {
+    history,
+    isLoading,
+    error,
+    storageError,
+    deleteTranslation,
+    clearHistory,
+    clearStorageError,
+  } = useTranslationHistory(100);
 
   if (isLoading) {
     return <div className="p-4">Loading history...</div>;
+  }
+
+  if (storageError) {
+    return (
+      <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-800 dark:bg-yellow-900/20">
+        <div className="flex items-start gap-3">
+          <svg
+            className="mt-0.5 h-5 w-5 text-yellow-600 dark:text-yellow-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={1.5}
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3Z"
+            />
+          </svg>
+          <div>
+            <h3 className="font-semibold text-yellow-800 dark:text-yellow-200">
+              Storage Limit Reached
+            </h3>
+            <p className="mt-1 text-sm text-yellow-700 dark:text-yellow-300">
+              {storageError.message}. Translation will still work, but history won&apos;t be saved.
+            </p>
+            <button
+              onClick={clearStorageError}
+              className="mt-2 text-xs text-yellow-600 underline hover:text-yellow-800 dark:text-yellow-400 dark:hover:text-yellow-200"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (error) {
