@@ -7,6 +7,7 @@ import {
 } from './provider';
 import { buildTranslationPrompt } from '../prompt-builder';
 import { extractCodeFromResponse } from '../response-parser';
+import { mapProviderError } from '../errors';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
@@ -42,8 +43,12 @@ export class OpenRouterAdapter implements ProviderAdapter {
     });
 
     if (!response.ok) {
-      const errorText = await response.text().catch(() => '');
-      throw new Error(`OpenRouter API error (${response.status}): ${errorText}`);
+      const mappedError = mapProviderError(response.status);
+      throw Object.assign(new Error(mappedError.message), {
+        status: mappedError.status,
+        code: mappedError.code,
+        retryAfter: mappedError.retryAfter,
+      });
     }
 
     return response.json();

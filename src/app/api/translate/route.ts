@@ -1,9 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { validateTranslationRequest } from '@/lib/validation/schema';
 import { translationService } from '@/lib/api/translation-service';
+import { rateLimit, getClientIp } from '@/lib/api/rate-limiter';
 
 export async function POST(req: NextRequest) {
   const { signal } = req;
+
+  // Rate limiting based on client IP
+  const clientIp = getClientIp(req);
+  const rateLimitInfo = rateLimit(clientIp);
+
+  if (!rateLimitInfo.allowed) {
+    return NextResponse.json(
+      {
+        error: 'Rate limit exceeded',
+        code: 'rate_limited',
+        message: 'Too many requests. Please wait before sending more translations.',
+        retryAfter: Math.ceil((rateLimitInfo.resetTime - Date.now()) / 1000),
+      },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(Math.ceil((rateLimitInfo.resetTime - Date.now()) / 1000)),
+        },
+      }
+    );
+  }
 
   const body = await req.json();
 
@@ -53,8 +75,22 @@ export async function POST(req: NextRequest) {
         }
       } catch (err) {
         if (!cancelled) {
-          const errorMessage = err instanceof Error ? err.message : 'Stream error';
-          send(JSON.stringify({ type: 'error', error: errorMessage }));
+          const mappedError =
+            err instanceof Error &&
+            (err as Error & { status?: number; code?: string; retryAfter?: number }).status
+              ? {
+                  status: (err as Error & { status?: number }).status!,
+                  code: (err as Error & { code?: string }).code,
+                  message: err.message,
+                  retryAfter: (err as Error & { retryAfter?: number }).retryAfter,
+                }
+              : {
+                  status: 500,
+                  code: 'internal_error',
+                  message: err instanceof Error ? err.message : 'Stream error',
+                };
+
+          send(JSON.stringify({ type: 'error', error: mappedError }));
           controller.close();
         }
       }
@@ -66,6 +102,8 @@ export async function POST(req: NextRequest) {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
+      'X-RateLimit-Remaining': String(rateLimitInfo.remaining),
+      'X-RateLimit-Reset': String(rateLimitInfo.resetTime),
     },
   });
 }

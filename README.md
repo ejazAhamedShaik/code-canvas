@@ -109,12 +109,28 @@ src/
 
 ### Error Responses
 
-| Status | Meaning                                 |
-| ------ | --------------------------------------- |
-| 400    | Validation failed — see `details` array |
-| 401    | Authentication failed — invalid API key |
-| 405    | Method not allowed — only POST accepted |
-| 500    | Server error — translation failed       |
+| Status | Code             | Meaning                                                    |
+| ------ | ---------------- | ---------------------------------------------------------- |
+| 400    | `invalid_request` | Validation failed — see `details` array                   |
+| 401    | `invalid_api_key` | Invalid or missing API key                                |
+| 403    | `forbidden`       | API key lacks permission for this model                   |
+| 404    | `model_not_found` | The requested model does not exist                        |
+| 422    | `validation_error`| Provider request validation failed                        |
+| 429    | `rate_limited`   | Rate limit exceeded — see `Retry-After` header            |
+| 500    | `provider_error`  | AI provider internal error                                |
+| 502/503/504 | `provider_unavailable` | Provider temporarily unavailable                      |
+| 405    | `method_not_allowed` | Only POST accepted                                     |
+
+Error responses include a `code` field for programmatic handling and a `message` field for display.
+
+### Rate Limiting
+
+The translate endpoint is rate limited to **30 requests per minute per IP address**. Rate limit headers are included in SSE responses:
+
+- `X-RateLimit-Remaining`: Requests left in the current window
+- `X-RateLimit-Reset`: Unix timestamp when the window resets
+
+When rate limited, the response includes a `Retry-After` header with seconds until the window resets, and SSE streams an `{"type":"error","error":{"code":"rate_limited",...}}` chunk.
 
 ### Streaming Responses
 
