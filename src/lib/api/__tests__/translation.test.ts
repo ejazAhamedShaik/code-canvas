@@ -139,7 +139,7 @@ describe('Translation Service', () => {
         sourceCode: 'const x = 1;',
         sourceLanguage: 'javascript',
         targetLanguage: 'python',
-        model: 'anthropic/claude-3.5-sonnet',
+        model: 'openai/gpt-4o-mini',
       };
 
       await expect(adapter.translate(request)).rejects.toThrow('OpenRouter API key not configured');

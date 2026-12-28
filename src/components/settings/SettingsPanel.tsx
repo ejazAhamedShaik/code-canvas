@@ -7,7 +7,7 @@ export function SettingsPanel() {
 
   const openrouterKey = getSetting<string>('openrouterApiKey', '');
   const nvidiaKey = getSetting<string>('nvidiaApiKey', '');
-  const selectedModel = getSetting<string>('selectedModel', 'anthropic/claude-3.5-sonnet');
+  const selectedModel = getSetting<string>('selectedModel', 'openai/gpt-4o-mini');
   const theme = getSetting<string>('theme', 'system');
   const editorTheme = getSetting<string>('editorTheme', 'vs-dark');
   const fontSize = getSetting<number>('fontSize', 14);
@@ -133,10 +133,10 @@ export function SettingsPanel() {
                 onChange={(e) => setSetting('selectedModel', e.target.value)}
                 className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               >
+                <option value="openai/gpt-4o-mini">GPT-4o Mini</option>
                 <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet</option>
                 <option value="anthropic/claude-3-haiku">Claude 3 Haiku</option>
                 <option value="openai/gpt-4o">GPT-4o</option>
-                <option value="openai/gpt-4o-mini">GPT-4o Mini</option>
                 <option value="meta-llama/llama-3.1-405b">Llama 3.1 405B</option>
                 <option value="meta-llama/llama-3.1-70b">Llama 3.1 70B</option>
                 <option value="google/gemini-pro-1.5">Gemini Pro 1.5</option>
@@ -205,7 +205,7 @@ export function SettingsPanel() {
                 if (confirm('Clear all settings? This cannot be undone.')) {
                   setSetting('openrouterApiKey', '');
                   setSetting('nvidiaApiKey', '');
-                  setSetting('selectedModel', 'anthropic/claude-3.5-sonnet');
+                  setSetting('selectedModel', 'openai/gpt-4o-mini');
                   setSetting('theme', 'system');
                   setSetting('editorTheme', 'vs-dark');
                   setSetting('fontSize', 14);

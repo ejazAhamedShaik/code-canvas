@@ -6,7 +6,7 @@ import { type StorageError, withStorage } from '@/lib/db/storage-errors';
 const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   openrouterApiKey: '',
   nvidiaApiKey: '',
-  selectedModel: 'anthropic/claude-3.5-sonnet',
+  selectedModel: 'openai/gpt-4o-mini',
   theme: 'system',
   editorTheme: 'vs-dark',
   fontSize: 14,

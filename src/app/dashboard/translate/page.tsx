@@ -133,7 +133,7 @@ export default function TranslatePage() {
           sourceCode,
           sourceLanguage,
           targetLanguage,
-          model: 'anthropic/claude-3.5-sonnet',
+          model: 'openai/gpt-4o-mini',
           apiKey: oauthConnected ? '' : apiKey,
         }),
         signal: controllerRef.current.signal,
