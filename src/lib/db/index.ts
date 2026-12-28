@@ -33,7 +33,8 @@ export type SettingKey =
   | 'editorTheme'
   | 'fontSize'
   | 'autoSave'
-  | 'recentLanguages';
+  | 'recentLanguages'
+  | 'rememberApiKey';
 
 class CodeCanvasDB extends Dexie {
   translations!: Table<TranslationRecord>;

@@ -3,7 +3,7 @@
 import { useSettings } from '@/hooks/useSettings';
 
 export function SettingsPanel() {
-  const { isReady, getSetting, setSetting, storageError } = useSettings();
+  const { isReady, getSetting, setSetting, clearSetting, storageError } = useSettings();
 
   const openrouterKey = getSetting<string>('openrouterApiKey', '');
   const nvidiaKey = getSetting<string>('nvidiaApiKey', '');
@@ -12,6 +12,7 @@ export function SettingsPanel() {
   const editorTheme = getSetting<string>('editorTheme', 'vs-dark');
   const fontSize = getSetting<number>('fontSize', 14);
   const autoSave = getSetting<boolean>('autoSave', true);
+  const rememberApiKey = getSetting<boolean>('rememberApiKey', false);
 
   if (!isReady) {
     return <div className="p-4">Loading settings...</div>;
@@ -65,6 +66,27 @@ export function SettingsPanel() {
                 className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
               <p className="mt-1 text-xs text-gray-500">Get your key at openrouter.ai</p>
+              <div className="mt-2 flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={rememberApiKey}
+                  onChange={(e) => setSetting('rememberApiKey', e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <label className="cursor-pointer text-sm text-gray-700 dark:text-gray-300">
+                  Remember this key (saved across refresh)
+                </label>
+              </div>
+              {openrouterKey && (
+                <button
+                  onClick={() => {
+                    setSetting('openrouterApiKey', '');
+                  }}
+                  className="px-2 py-1 text-xs text-red-600 hover:text-red-700 dark:text-red-400 hover:dark:text-red-300"
+                >
+                  Delete
+                </button>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium">NVIDIA API Key</label>
@@ -76,6 +98,27 @@ export function SettingsPanel() {
                 className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
               <p className="mt-1 text-xs text-gray-500">Get your key at build.nvidia.com</p>
+              <div className="mt-2 flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={rememberApiKey}
+                  onChange={(e) => setSetting('rememberApiKey', e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <label className="cursor-pointer text-sm text-gray-700 dark:text-gray-300">
+                  Remember this key (saved across refresh)
+                </label>
+              </div>
+              {nvidiaKey && (
+                <button
+                  onClick={() => {
+                    setSetting('nvidiaApiKey', '');
+                  }}
+                  className="px-2 py-1 text-xs text-red-600 hover:text-red-700 dark:text-red-400 hover:dark:text-red-300"
+                >
+                  Delete
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -167,6 +210,7 @@ export function SettingsPanel() {
                   setSetting('editorTheme', 'vs-dark');
                   setSetting('fontSize', 14);
                   setSetting('autoSave', true);
+                  setSetting('rememberApiKey', false);
                 }
               }}
               className="rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700"

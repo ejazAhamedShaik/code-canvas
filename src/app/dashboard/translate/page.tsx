@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { TranslationEditor } from '@/components/editor/TranslationEditor';
+import { useSettings } from '@/hooks/useSettings';
 import { SupportedLanguage } from '@/lib/utils/language';
 
 export default function TranslatePage() {
@@ -12,10 +13,25 @@ export default function TranslatePage() {
   const [sourceLanguage, setSourceLanguage] = useState<SupportedLanguage>('javascript');
   const [targetLanguage, setTargetLanguage] = useState<SupportedLanguage>('python');
   const [apiKey, setApiKey] = useState('');
+  const [rememberApiKey, setRememberApiKey] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [streamingError, setStreamingError] = useState<string | null>(null);
   const [streamedCode, setStreamedCode] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
+
+  const { isReady, getSetting, setSetting, clearSetting } = useSettings();
+
+  // Load remembered API key from settings on mount
+  useEffect(() => {
+    if (isReady) {
+      const rememberedKey = getSetting<string>('openrouterApiKey', '');
+      const remember = getSetting<boolean>('rememberApiKey', false);
+      if (remember && rememberedKey) {
+        setApiKey(rememberedKey);
+      }
+      setRememberApiKey(remember);
+    }
+  }, [isReady, getSetting]);
 
   const handleSourceChange = (code: string) => {
     setSourceCode(code);
@@ -41,6 +57,24 @@ export default function TranslatePage() {
 
   const handleApiKeyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setApiKey(e.target.value);
+    setStreamingError(null);
+  };
+
+  const handleToggleRemember = (checked: boolean) => {
+    setRememberApiKey(checked);
+    if (checked && apiKey) {
+      setSetting('rememberApiKey', true);
+      setSetting('openrouterApiKey', apiKey);
+    } else if (!checked) {
+      setSetting('rememberApiKey', false);
+    }
+  };
+
+  const handleDeleteKey = () => {
+    setApiKey('');
+    setRememberApiKey(false);
+    clearSetting('openrouterApiKey');
+    setStreamingError(null);
   };
 
   const copyToClipboard = async () => {
@@ -177,13 +211,33 @@ export default function TranslatePage() {
             <option value="typescript">TypeScript</option>
             <option value="python">Python</option>
           </select>
-          <input
-            type="password"
-            placeholder="API Key (OpenRouter/NVIDIA)"
-            value={apiKey}
-            onChange={handleApiKeyChange}
-            className="w-64 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
-          />
+          <div className="flex items-center gap-2">
+            <input
+              type="password"
+              placeholder="API Key"
+              value={apiKey}
+              onChange={handleApiKeyChange}
+              className="w-64 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+            />
+            {apiKey && (
+              <button
+                onClick={handleDeleteKey}
+                className="px-2 py-1 text-xs text-red-600 hover:text-red-700 dark:text-red-400 hover:dark:text-red-300"
+                title="Delete key"
+              >
+                🗑️
+              </button>
+            )}
+            <label className="flex cursor-pointer items-center gap-1">
+              <input
+                type="checkbox"
+                checked={rememberApiKey}
+                onChange={(e) => handleToggleRemember(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span className="text-xs text-gray-600 dark:text-gray-400">Remember</span>
+            </label>
+          </div>
           <form onSubmit={handleTranslate} className="flex items-center gap-2">
             <button
               type="submit"
