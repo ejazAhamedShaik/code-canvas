@@ -124,6 +124,23 @@ src/
 
 Error responses include a `code` field for programmatic handling and a `message` field for display.
 
+### OpenRouter OAuth (PKCE)
+
+Users can connect to OpenRouter without pasting an API key by using OAuth PKCE:
+
+1. Click **"Connect with OpenRouter"** on the translation page
+2. You're redirected to OpenRouter to authorize Code Canvas
+3. OpenRouter redirects back with an authorization code
+4. The callback exchanges the code for an access token (stored in an httpOnly cookie)
+5. The translate endpoint uses the OAuth token automatically — no API key needed
+
+OAuth routes:
+
+| Endpoint                         | Method | Description                                      |
+| -------------------------------- | ------ | ------------------------------------------------ |
+| `/api/auth/openrouter/authorize` | GET    | Initiates OAuth PKCE flow                        |
+| `/api/auth/openrouter/callback`  | GET    | Handles OAuth callback, exchanges code for token |
+
 ### Rate Limiting
 
 The translate endpoint is rate limited to **30 requests per minute per IP address**. Rate limit headers are included in SSE responses:

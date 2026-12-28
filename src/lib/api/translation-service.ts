@@ -28,6 +28,10 @@ export class TranslationService {
     this.provider = createProvider('nvidia', apiKey);
   }
 
+  setOpenRouterOAuthToken(token: string): void {
+    this.provider = createProvider('openrouter', token);
+  }
+
   async translate(request: TranslationRequest): Promise<TranslationResponse> {
     if (!this.provider) {
       throw new Error('No translation provider configured');

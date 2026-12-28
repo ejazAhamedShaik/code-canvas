@@ -17,6 +17,7 @@ export default function TranslatePage() {
   const [isTranslating, setIsTranslating] = useState(false);
   const [streamingError, setStreamingError] = useState<string | null>(null);
   const [streamedCode, setStreamedCode] = useState('');
+  const [oauthConnected, setOauthConnected] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
 
   const { isReady, getSetting, setSetting, clearSetting } = useSettings();
@@ -32,6 +33,23 @@ export default function TranslatePage() {
       setRememberApiKey(remember);
     }
   }, [isReady, getSetting]);
+
+  // Handle OAuth redirect params
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('oauth_connected') === '1') {
+        setOauthConnected(true);
+        // Clean up URL
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      const oauthError = params.get('oauth_error');
+      if (oauthError) {
+        setStreamingError(`OAuth error: ${oauthError}`);
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+  }, []);
 
   const handleSourceChange = (code: string) => {
     setSourceCode(code);
@@ -77,6 +95,10 @@ export default function TranslatePage() {
     setStreamingError(null);
   };
 
+  const handleConnectOpenRouter = () => {
+    window.location.href = '/api/auth/openrouter/authorize';
+  };
+
   const copyToClipboard = async () => {
     if (streamedCode || targetCode) {
       await navigator.clipboard.writeText(streamedCode || targetCode);
@@ -85,8 +107,8 @@ export default function TranslatePage() {
 
   const handleTranslate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!apiKey) {
-      setStreamingError('Please enter an API key');
+    if (!apiKey && !oauthConnected) {
+      setStreamingError('Please enter an API key or connect with OpenRouter');
       return;
     }
     if (!sourceCode.trim()) {
@@ -112,7 +134,7 @@ export default function TranslatePage() {
           sourceLanguage,
           targetLanguage,
           model: 'anthropic/claude-3.5-sonnet',
-          apiKey,
+          apiKey: oauthConnected ? '' : apiKey,
         }),
         signal: controllerRef.current.signal,
       });
@@ -238,10 +260,16 @@ export default function TranslatePage() {
               <span className="text-xs text-gray-600 dark:text-gray-400">Remember</span>
             </label>
           </div>
+          <button
+            onClick={handleConnectOpenRouter}
+            className="rounded-lg border border-gray-300 bg-gray-600 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 focus:ring-2 focus:ring-gray-400 dark:border-gray-500 dark:bg-gray-600 dark:text-gray-100 dark:hover:bg-gray-500"
+          >
+            Connect with OpenRouter
+          </button>
           <form onSubmit={handleTranslate} className="flex items-center gap-2">
             <button
               type="submit"
-              disabled={isTranslating || !apiKey || !sourceCode.trim()}
+              disabled={isTranslating || (!apiKey && !oauthConnected) || !sourceCode.trim()}
               className="rounded-lg border border-transparent bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-blue-500"
             >
               {isTranslating ? 'Translating...' : 'Translate'}
@@ -249,6 +277,34 @@ export default function TranslatePage() {
           </form>
         </div>
       </header>
+
+      {oauthConnected && (
+        <div className="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-500 dark:bg-green-900/20">
+          <div className="flex items-start gap-3">
+            <svg
+              className="mt-0.5 h-5 w-5 text-green-600 dark:text-green-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M5 13l4 4L19 7"
+              />
+            </svg>
+            <div>
+              <h3 className="font-semibold text-green-800 dark:text-green-200">
+                Connected to OpenRouter
+              </h3>
+              <p className="mt-1 text-sm text-green-700 dark:text-green-300">
+                OAuth token is active. No API key needed for translation.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="relative flex-1">
         <TranslationEditor
