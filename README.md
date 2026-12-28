@@ -87,6 +87,35 @@ src/
 | `/api/execute` | POST | Execute code in sandbox (Pyodide/WASM) |
 | `/api/models` | GET | List available models from configured provider |
 
+### Translate Request Body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `sourceCode` | string | Yes | Code to translate (max 50 KB) |
+| `sourceLanguage` | string | Yes | Source language (javascript, typescript, python, etc.) |
+| `targetLanguage` | string | Yes | Target language |
+| `model` | string | Yes | Model ID (e.g., `anthropic/claude-3.5-sonnet`) |
+| `temperature` | number | No | Sampling temperature 0-2 (default: 0.3) |
+| `maxTokens` | number | No | Max output tokens (default: 4000) |
+| `apiKey` | string | Yes | Provider API key |
+
+### Validation Rules
+
+- `sourceCode`: 1-50,000 characters
+- `sourceLanguage` / `targetLanguage`: Must be a supported language
+- `model`: Non-empty string
+- `temperature`: 0-2
+- `maxTokens`: Positive integer
+
+### Error Responses
+
+| Status | Meaning |
+|--------|---------|
+| 400 | Validation failed — see `details` array |
+| 401 | Authentication failed — invalid API key |
+| 405 | Method not allowed — only POST accepted |
+| 500 | Server error — translation failed |
+
 ## Provider Adapters
 
 Code Canvas uses a pluggable provider pattern. Each provider implements `ProviderAdapter`:
