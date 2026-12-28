@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TranslationEditor } from '@/components/editor/TranslationEditor';
 import { useSettings } from '@/hooks/useSettings';
 import { SupportedLanguage } from '@/lib/utils/language';
@@ -18,11 +18,15 @@ export default function TranslatePage() {
   const [streamingError, setStreamingError] = useState<string | null>(null);
   const [streamedCode, setStreamedCode] = useState('');
   const [oauthConnected, setOauthConnected] = useState(false);
+  const [copyConfirmed, setCopyConfirmed] = useState(false);
+  const [downloadConfirmed, setDownloadConfirmed] = useState(false);
+  const [streamChars, setStreamChars] = useState(0);
   const controllerRef = useRef<AbortController | null>(null);
 
   const { isReady, getSetting, setSetting, clearSetting } = useSettings();
 
   // Load remembered API key from settings on mount
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (isReady) {
       const rememberedKey = getSetting<string>('openrouterApiKey', '');
@@ -40,7 +44,6 @@ export default function TranslatePage() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('oauth_connected') === '1') {
         setOauthConnected(true);
-        // Clean up URL
         window.history.replaceState({}, document.title, window.location.pathname);
       }
       const oauthError = params.get('oauth_error');
@@ -50,6 +53,17 @@ export default function TranslatePage() {
       }
     }
   }, []);
+
+  // Clear copy/download confirmation after 2 seconds
+  useEffect(() => {
+    if (copyConfirmed || downloadConfirmed) {
+      const timer = setTimeout(() => {
+        setCopyConfirmed(false);
+        setDownloadConfirmed(false);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [copyConfirmed, downloadConfirmed]);
 
   const handleSourceChange = (code: string) => {
     setSourceCode(code);
@@ -100,9 +114,26 @@ export default function TranslatePage() {
   };
 
   const copyToClipboard = async () => {
-    if (streamedCode || targetCode) {
-      await navigator.clipboard.writeText(streamedCode || targetCode);
+    const text = streamedCode || targetCode;
+    if (text) {
+      await navigator.clipboard.writeText(text);
+      setCopyConfirmed(true);
     }
+  };
+
+  const handleDownload = () => {
+    const text = streamedCode || targetCode;
+    if (!text) return;
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `translation-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setDownloadConfirmed(true);
   };
 
   const handleTranslate = async (e: React.FormEvent) => {
@@ -119,6 +150,9 @@ export default function TranslatePage() {
     setIsTranslating(true);
     setStreamingError(null);
     setStreamedCode('');
+    setStreamChars(0);
+    setCopyConfirmed(false);
+    setDownloadConfirmed(false);
 
     controllerRef.current = new AbortController();
 
@@ -167,6 +201,7 @@ export default function TranslatePage() {
             const parsed = JSON.parse(dataStr);
             if (parsed.type === 'chunk' && parsed.content) {
               setStreamedCode((prev) => prev + parsed.content);
+              setStreamChars(streamedCode.length + parsed.content.length);
             } else if (parsed.type === 'error') {
               setStreamingError(parsed.error?.message || 'Stream error');
               setIsTranslating(false);
@@ -213,7 +248,7 @@ export default function TranslatePage() {
             Translate code between JavaScript, TypeScript, and Python
           </p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <select
             value={sourceLanguage}
             onChange={(e) => setSourceLanguage(e.target.value as SupportedLanguage)}
@@ -324,6 +359,17 @@ export default function TranslatePage() {
             <div className="flex flex-col items-center gap-3">
               <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
               <span className="font-medium text-white">Translating...</span>
+              {streamChars > 0 && (
+                <div className="flex flex-col items-center gap-1">
+                  <div className="h-1 w-32 overflow-hidden rounded-full bg-gray-700">
+                    <div
+                      className="h-full bg-blue-500 transition-all duration-100"
+                      style={{ width: `${Math.min(streamChars / 2000, 1) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-xs text-gray-400">{streamChars} characters</span>
+                </div>
+              )}
               <button
                 onClick={handleCancel}
                 className="px-3 py-1 text-sm text-red-400 underline hover:text-red-300"
@@ -360,13 +406,20 @@ export default function TranslatePage() {
       )}
 
       {streamedCode && !isTranslating && (
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button
             onClick={copyToClipboard}
             disabled={!streamedCode}
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 outline-none hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+            className={`rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-500 ${copyConfirmed ? 'border-green-300 bg-green-100 text-green-700' : 'text-gray-700'}`}
           >
-            📋 Copy Translation
+            {copyConfirmed ? '✅ Copied!' : '📋 Copy Translation'}
+          </button>
+          <button
+            onClick={handleDownload}
+            disabled={!streamedCode}
+            className={`rounded-lg border border-transparent px-4 py-2 text-sm font-medium text-white focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 ${downloadConfirmed ? 'bg-green-600 hover:bg-green-700' : 'bg-blue-600 hover:bg-blue-700'}`}
+          >
+            {downloadConfirmed ? '✅ Downloaded!' : '⬇ Download'}
           </button>
           <button
             onClick={() => {
