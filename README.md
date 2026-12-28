@@ -1,3 +1,233 @@
-# code-canvas
+# Code Canvas
 
-Code Canvas is a web app where users bring an OpenRouter or NVIDIA API key, translate code, compare models and verify the output by running it.
+Code Canvas is a web app where users bring an OpenRouter or NVIDIA API key, translate code between programming languages, compare models, verify output, and persist translation history.
+
+## Features
+
+| Feature | Description |
+|---------|-------------|
+| **Code Translation** | Translate between JavaScript, TypeScript, Python, and more using OpenRouter or NVIDIA models |
+| **Provider Adapters** | Pluggable adapter pattern — OpenRouter and NVIDIA adapters implement a shared interface |
+| **Monaco Editor** | Full-featured code editor with syntax highlighting for multiple languages |
+| **Translation History** | Persist translations to IndexedDB via Dexie — survives page refresh |
+| **Settings Persistence** | API keys, model selection, theme, font size, and auto-save preferences stored locally |
+| **Import/Export** | Export translation history to JSON; import back on a clean browser |
+| **Storage Error Handling** | Graceful degradation when IndexedDB quota is exceeded or access is blocked |
+| **Prompt Builder** | Language-aware system prompts with target-language idioms and strict output constraints |
+| **Response Parser** | Strips markdown code fences and conversational filler from model responses |
+
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router), React 19
+- **Language**: TypeScript
+- **Styling**: Tailwind CSS 4
+- **Editor**: Monaco Editor (`@monaco-editor/react`)
+- **Database**: IndexedDB via Dexie.js
+- **Testing**: Jest + React Testing Library (unit), Playwright (E2E)
+- **Linting/Formatting**: ESLint + Prettier with Tailwind plugin
+
+## Project Structure
+
+```
+src/
+├── app/
+│   ├── api/
+│   │   ├── translate/      # POST — translate code between languages
+│   │   ├── execute/        # POST — execute code in sandbox
+│   │   └── models/         # GET — list available models
+│   └── dashboard/
+│       ├── translate/      # Single-model translation workspace
+│       ├── compare/        # Multi-model comparison workspace
+│       └── history/        # Translation history with search/filter
+├── components/
+│   ├── editor/             # Monaco editor, tabs, language selector, theme
+│   ├── ui/                 # Reusable primitives (Button, Input, Card, Modal, etc.)
+│   ├── layout/             # Header, Sidebar, Footer, ApiKeyProvider
+│   ├── translation/        # Translation panels, model selector, controls, streaming
+│   ├── comparison/         # Comparison grid, diff view, model cards, toolbar
+│   ├── settings/           # Settings panel (API keys, model, theme, font size)
+│   └── history/            # History panel, import/export
+├── hooks/
+│   ├── useTranslation.ts   # Translation mutation & state
+│   ├── useTranslationHistory.ts  # History CRUD + export/import
+│   ├── useSettings.ts      # Settings CRUD + storage error handling
+│   ├── useExecution.ts     # Code execution
+│   ├── useModels.ts        # Fetch available models
+│   ├── useApiKey.ts        # API key management
+│   └── useHistory.ts       # Translation history
+├── lib/
+│   ├── api/
+│   │   ├── providers/
+│   │   │   ├── provider.ts     # ProviderAdapter interface
+│   │   │   ├── openrouter.ts   # OpenRouter adapter
+│   │   │   ├── nvidia.ts       # NVIDIA adapter
+│   │   │   ├── mock.ts         # Mock adapter for testing
+│   │   │   └── index.ts        # Provider factory
+│   │   ├── prompt-builder.ts   # Language-aware system prompts
+│   │   ├── response-parser.ts  # Markdown/extra-text stripping
+│   │   ├── translation-service.ts  # Translation orchestration
+│   │   └── openrouter.ts   # OpenRouter API client
+│   ├── db/
+│   │   ├── index.ts            # Dexie schema (translations, apiKeys, settings)
+│   │   ├── storage-errors.ts   # Quota/permission error classification
+│   │   └── storage-errors.ts   # withStorage() fault-tolerant wrapper
+│   ├── utils/            # Language detection, formatting, diff, streaming
+│   └── validation/       # API key, code, Zod schemas
+├── hooks/                # React hooks for data and UI state
+├── types/                # TypeScript type definitions
+├── styles/               # Editor overrides, animations, scrollbars
+└── __tests__/            # Jest unit tests
+```
+
+## API Routes
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/translate` | POST | Translate code between languages via provider adapter |
+| `/api/execute` | POST | Execute code in sandbox (Pyodide/WASM) |
+| `/api/models` | GET | List available models from configured provider |
+
+## Provider Adapters
+
+Code Canvas uses a pluggable provider pattern. Each provider implements `ProviderAdapter`:
+
+```typescript
+interface ProviderAdapter {
+  readonly providerName: string;
+  translate(request: TranslationRequest): Promise<TranslationResponse>;
+  listModels(): Promise<ModelInfo[]>;
+  validateApiKey(apiKey: string): Promise<boolean>;
+  isHealthy(): Promise<boolean>;
+}
+```
+
+### OpenRouter
+
+- Endpoint: `https://openrouter.ai/api/v1`
+- Auth: Bearer token in `Authorization` header
+- Models: Claude, GPT, Llama, Gemini, etc.
+
+### NVIDIA
+
+- Endpoint: `https://integrate.api.nvidia.com/v1`
+- Auth: Bearer token in `Authorization` header
+- Models: Nemotron, Llama, etc.
+
+### Usage
+
+```typescript
+import { createProvider } from '@/lib/api/providers';
+
+const provider = createProvider('openrouter', apiKey);
+const response = await provider.translate({
+  sourceCode: 'const add = (a, b) => a + b;',
+  sourceLanguage: 'javascript',
+  targetLanguage: 'python',
+  model: 'anthropic/claude-3.5-sonnet',
+});
+```
+
+## Prompt Builder
+
+Language-aware system prompts that include target-language idioms:
+
+```typescript
+import { buildTranslationPrompt } from '@/lib/api/prompt-builder';
+
+const prompt = buildTranslationPrompt({
+  sourceCode: 'const add = (a, b) => a + b;',
+  sourceLanguage: 'javascript',
+  targetLanguage: 'python',
+  temperature: 0.3,
+  maxTokens: 4000,
+});
+```
+
+## Response Parser
+
+Strips markdown code fences and conversational filler from model responses:
+
+```typescript
+import { extractCodeFromResponse } from '@/lib/api/response-parser';
+
+const code = extractCodeFromResponse(rawModelResponse);
+```
+
+## Storage
+
+IndexedDB (via Dexie) stores:
+
+- **translations** — source/target code, languages, model, timestamp
+- **apiKeys** — provider, key, name, timestamps
+- **settings** — key-value pairs (API keys, model, theme, font size, auto-save)
+
+Data persists across page refreshes. Export to JSON for backup or migration to another browser.
+
+## Testing
+
+| Command | Description |
+|---------|-------------|
+| `npm test` | Run Jest unit tests |
+| `npm run test:watch` | Watch mode |
+| `npm run test:coverage` | Coverage report |
+| `npm run test:e2e` | Playwright E2E (Chromium, Firefox, WebKit, Mobile) |
+| `npm run test:e2e:headed` | Headed browser mode |
+| `npm run test:e2e:ui` | Interactive UI mode |
+
+## GitHub Actions
+
+| Workflow | Triggers |
+|----------|----------|
+| `ci.yml` | Push/PR to main — lint, typecheck, unit tests, build, E2E |
+| `deploy-preview.yml` | PR opened/sync — Vercel preview deployment |
+| `release.yml` | Tag push (v*) — GitHub Release + Vercel prod + npm publish |
+| `dependabot.yml` | Weekly — automated dependency updates |
+
+## Getting Started
+
+```bash
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+
+# Run lint
+npm run lint
+
+# Fix lint issues
+npm run lint:fix
+
+# Check formatting
+npm run format:check
+
+# Format code
+npm run format
+
+# Run unit tests
+npm test
+
+# Run E2E tests
+npm run test:e2e
+
+# Build for production
+npm run build
+
+# Start production server
+npm start
+```
+
+## Environment Variables
+
+| Variable | Description | Required |
+|----------|-------------|----------|
+| `OPENROUTER_API_KEY` | OpenRouter API key (or enter via UI) | No |
+| `NVIDIA_API_KEY` | NVIDIA API key (or enter via UI) | No |
+| `VERCEL_TOKEN` | Vercel deployment token (CI only) | CI |
+| `VERCEL_ORG_ID` | Vercel organization ID (CI only) | CI |
+| `VERCEL_PROJECT_ID` | Vercel project ID (CI only) | CI |
+| `NPM_TOKEN` | npm publish token (release only) | Release |
+
+## License
+
+MIT
