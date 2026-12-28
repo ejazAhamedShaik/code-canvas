@@ -1,9 +1,16 @@
-import { ProviderAdapter, TranslationRequest, TranslationResponse, ModelInfo } from './provider';
+import {
+  ProviderAdapter,
+  TranslationRequest,
+  TranslationResponse,
+  ModelInfo,
+  StreamingChunk,
+} from './provider';
 
 export class MockProviderAdapter implements ProviderAdapter {
   readonly providerName = 'mock';
   private shouldFail = false;
   private customResponse: string | null = null;
+  private streamDelay = 50;
 
   setShouldFail(fail: boolean): void {
     this.shouldFail = fail;
@@ -11,6 +18,10 @@ export class MockProviderAdapter implements ProviderAdapter {
 
   setCustomResponse(response: string): void {
     this.customResponse = response;
+  }
+
+  setStreamDelay(ms: number): void {
+    this.streamDelay = ms;
   }
 
   async translate(request: TranslationRequest): Promise<TranslationResponse> {
@@ -27,6 +38,50 @@ export class MockProviderAdapter implements ProviderAdapter {
       provider: this.providerName,
       usage: { promptTokens: 100, completionTokens: 50, totalTokens: 150 },
       latencyMs: Date.now() - startTime,
+    };
+  }
+
+  async translateStream(
+    request: TranslationRequest,
+    onChunk: (chunk: StreamingChunk) => void,
+    signal?: AbortSignal
+  ): Promise<TranslationResponse> {
+    if (this.shouldFail) {
+      throw new Error('Mock provider simulated failure');
+    }
+
+    const startTime = Date.now();
+    const fullCode = this.customResponse ?? this.generateMockTranslation(request);
+
+    // Stream the response in chunks
+    const chunkSize = 10;
+    let offset = 0;
+
+    while (offset < fullCode.length) {
+      if (signal?.aborted) {
+        throw new Error('Request aborted by client');
+      }
+
+      const chunk = fullCode.slice(offset, offset + chunkSize);
+      offset += chunkSize;
+
+      onChunk({ type: 'chunk', content: chunk, fullCode: fullCode.slice(0, offset) });
+
+      if (this.streamDelay > 0) {
+        await new Promise((resolve) => setTimeout(resolve, this.streamDelay));
+      }
+    }
+
+    onChunk({ type: 'done', fullCode });
+
+    const latencyMs = Date.now() - startTime;
+
+    return {
+      translatedCode: fullCode,
+      model: request.model,
+      provider: this.providerName,
+      usage: { promptTokens: 100, completionTokens: 50, totalTokens: 150 },
+      latencyMs,
     };
   }
 

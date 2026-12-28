@@ -4,17 +4,17 @@ Code Canvas is a web app where users bring an OpenRouter or NVIDIA API key, tran
 
 ## Features
 
-| Feature | Description |
-|---------|-------------|
-| **Code Translation** | Translate between JavaScript, TypeScript, Python, and more using OpenRouter or NVIDIA models |
-| **Provider Adapters** | Pluggable adapter pattern — OpenRouter and NVIDIA adapters implement a shared interface |
-| **Monaco Editor** | Full-featured code editor with syntax highlighting for multiple languages |
-| **Translation History** | Persist translations to IndexedDB via Dexie — survives page refresh |
-| **Settings Persistence** | API keys, model selection, theme, font size, and auto-save preferences stored locally |
-| **Import/Export** | Export translation history to JSON; import back on a clean browser |
-| **Storage Error Handling** | Graceful degradation when IndexedDB quota is exceeded or access is blocked |
-| **Prompt Builder** | Language-aware system prompts with target-language idioms and strict output constraints |
-| **Response Parser** | Strips markdown code fences and conversational filler from model responses |
+| Feature                    | Description                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| **Code Translation**       | Translate between JavaScript, TypeScript, Python, and more using OpenRouter or NVIDIA models |
+| **Provider Adapters**      | Pluggable adapter pattern — OpenRouter and NVIDIA adapters implement a shared interface      |
+| **Monaco Editor**          | Full-featured code editor with syntax highlighting for multiple languages                    |
+| **Translation History**    | Persist translations to IndexedDB via Dexie — survives page refresh                          |
+| **Settings Persistence**   | API keys, model selection, theme, font size, and auto-save preferences stored locally        |
+| **Import/Export**          | Export translation history to JSON; import back on a clean browser                           |
+| **Storage Error Handling** | Graceful degradation when IndexedDB quota is exceeded or access is blocked                   |
+| **Prompt Builder**         | Language-aware system prompts with target-language idioms and strict output constraints      |
+| **Response Parser**        | Strips markdown code fences and conversational filler from model responses                   |
 
 ## Tech Stack
 
@@ -81,23 +81,23 @@ src/
 
 ## API Routes
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/translate` | POST | Translate code between languages via provider adapter |
-| `/api/execute` | POST | Execute code in sandbox (Pyodide/WASM) |
-| `/api/models` | GET | List available models from configured provider |
+| Endpoint         | Method | Description                                           |
+| ---------------- | ------ | ----------------------------------------------------- |
+| `/api/translate` | POST   | Translate code between languages via provider adapter |
+| `/api/execute`   | POST   | Execute code in sandbox (Pyodide/WASM)                |
+| `/api/models`    | GET    | List available models from configured provider        |
 
 ### Translate Request Body
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `sourceCode` | string | Yes | Code to translate (max 50 KB) |
-| `sourceLanguage` | string | Yes | Source language (javascript, typescript, python, etc.) |
-| `targetLanguage` | string | Yes | Target language |
-| `model` | string | Yes | Model ID (e.g., `anthropic/claude-3.5-sonnet`) |
-| `temperature` | number | No | Sampling temperature 0-2 (default: 0.3) |
-| `maxTokens` | number | No | Max output tokens (default: 4000) |
-| `apiKey` | string | Yes | Provider API key |
+| Field            | Type   | Required | Description                                            |
+| ---------------- | ------ | -------- | ------------------------------------------------------ |
+| `sourceCode`     | string | Yes      | Code to translate (max 50 KB)                          |
+| `sourceLanguage` | string | Yes      | Source language (javascript, typescript, python, etc.) |
+| `targetLanguage` | string | Yes      | Target language                                        |
+| `model`          | string | Yes      | Model ID (e.g., `anthropic/claude-3.5-sonnet`)         |
+| `temperature`    | number | No       | Sampling temperature 0-2 (default: 0.3)                |
+| `maxTokens`      | number | No       | Max output tokens (default: 4000)                      |
+| `apiKey`         | string | Yes      | Provider API key                                       |
 
 ### Validation Rules
 
@@ -109,12 +109,62 @@ src/
 
 ### Error Responses
 
-| Status | Meaning |
-|--------|---------|
-| 400 | Validation failed — see `details` array |
-| 401 | Authentication failed — invalid API key |
-| 405 | Method not allowed — only POST accepted |
-| 500 | Server error — translation failed |
+| Status | Meaning                                 |
+| ------ | --------------------------------------- |
+| 400    | Validation failed — see `details` array |
+| 401    | Authentication failed — invalid API key |
+| 405    | Method not allowed — only POST accepted |
+| 500    | Server error — translation failed       |
+
+### Streaming Responses
+
+The `/api/translate` endpoint supports streaming via Server-Sent Events (SSE). Set `Accept: text/event-stream` to receive translation chunks as they arrive:
+
+```
+POST /api/translate
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "sourceCode": "const add = (a, b) => a + b;",
+  "sourceLanguage": "javascript",
+  "targetLanguage": "python",
+  "model": "anthropic/claude-3.5-sonnet",
+  "apiKey": "sk-or-..."
+}
+```
+
+Response stream:
+
+```
+data: {"type":"chunk","content":"def ","fullCode":"def "}
+data: {"type":"chunk","content":"add","fullCode":"def add"}
+data: {"type":"chunk","content":"(a, b):","fullCode":"def add(a, b):"}
+data: {"type":"done","fullCode":"def add(a, b):\n    return a + b"}
+data: {"type":"complete"}
+```
+
+### Cancel
+
+Clients can cancel an in-flight stream by aborting the underlying fetch request:
+
+```javascript
+const controller = new AbortController();
+const response = await fetch('/api/translate', {
+  method: 'POST',
+  body: JSON.stringify(request),
+  signal: controller.signal,
+});
+
+// Cancel after 5 seconds
+setTimeout(() => controller.abort(), 5000);
+```
+
+When cancelled, the upstream provider request is terminated immediately and the stream closes.
+
+### Retry
+
+Transient failures are automatically retried with exponential backoff (up to 3 attempts, starting at 1s, doubling each time). Retry events are streamed as `{"type":"error","error":"..."}` chunks before the next attempt.
 
 ## Provider Adapters
 
@@ -124,6 +174,11 @@ Code Canvas uses a pluggable provider pattern. Each provider implements `Provide
 interface ProviderAdapter {
   readonly providerName: string;
   translate(request: TranslationRequest): Promise<TranslationResponse>;
+  translateStream(
+    request: TranslationRequest,
+    onChunk: (chunk: StreamingChunk) => void,
+    signal?: AbortSignal
+  ): Promise<TranslationResponse>;
   listModels(): Promise<ModelInfo[]>;
   validateApiKey(apiKey: string): Promise<boolean>;
   isHealthy(): Promise<boolean>;
@@ -194,23 +249,23 @@ Data persists across page refreshes. Export to JSON for backup or migration to a
 
 ## Testing
 
-| Command | Description |
-|---------|-------------|
-| `npm test` | Run Jest unit tests |
-| `npm run test:watch` | Watch mode |
-| `npm run test:coverage` | Coverage report |
-| `npm run test:e2e` | Playwright E2E (Chromium, Firefox, WebKit, Mobile) |
-| `npm run test:e2e:headed` | Headed browser mode |
-| `npm run test:e2e:ui` | Interactive UI mode |
+| Command                   | Description                                        |
+| ------------------------- | -------------------------------------------------- |
+| `npm test`                | Run Jest unit tests                                |
+| `npm run test:watch`      | Watch mode                                         |
+| `npm run test:coverage`   | Coverage report                                    |
+| `npm run test:e2e`        | Playwright E2E (Chromium, Firefox, WebKit, Mobile) |
+| `npm run test:e2e:headed` | Headed browser mode                                |
+| `npm run test:e2e:ui`     | Interactive UI mode                                |
 
 ## GitHub Actions
 
-| Workflow | Triggers |
-|----------|----------|
-| `ci.yml` | Push/PR to main — lint, typecheck, unit tests, build, E2E |
-| `deploy-preview.yml` | PR opened/sync — Vercel preview deployment |
-| `release.yml` | Tag push (v*) — GitHub Release + Vercel prod + npm publish |
-| `dependabot.yml` | Weekly — automated dependency updates |
+| Workflow             | Triggers                                                   |
+| -------------------- | ---------------------------------------------------------- |
+| `ci.yml`             | Push/PR to main — lint, typecheck, unit tests, build, E2E  |
+| `deploy-preview.yml` | PR opened/sync — Vercel preview deployment                 |
+| `release.yml`        | Tag push (v*) — GitHub Release + Vercel prod + npm publish |
+| `dependabot.yml`     | Weekly — automated dependency updates                      |
 
 ## Getting Started
 
@@ -248,14 +303,14 @@ npm start
 
 ## Environment Variables
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `OPENROUTER_API_KEY` | OpenRouter API key (or enter via UI) | No |
-| `NVIDIA_API_KEY` | NVIDIA API key (or enter via UI) | No |
-| `VERCEL_TOKEN` | Vercel deployment token (CI only) | CI |
-| `VERCEL_ORG_ID` | Vercel organization ID (CI only) | CI |
-| `VERCEL_PROJECT_ID` | Vercel project ID (CI only) | CI |
-| `NPM_TOKEN` | npm publish token (release only) | Release |
+| Variable             | Description                          | Required |
+| -------------------- | ------------------------------------ | -------- |
+| `OPENROUTER_API_KEY` | OpenRouter API key (or enter via UI) | No       |
+| `NVIDIA_API_KEY`     | NVIDIA API key (or enter via UI)     | No       |
+| `VERCEL_TOKEN`       | Vercel deployment token (CI only)    | CI       |
+| `VERCEL_ORG_ID`      | Vercel organization ID (CI only)     | CI       |
+| `VERCEL_PROJECT_ID`  | Vercel project ID (CI only)          | CI       |
+| `NPM_TOKEN`          | npm publish token (release only)     | Release  |
 
 ## License
 
