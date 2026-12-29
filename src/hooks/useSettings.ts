@@ -6,12 +6,13 @@ import { type StorageError, withStorage } from '@/lib/db/storage-errors';
 const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   openrouterApiKey: '',
   nvidiaApiKey: '',
-  selectedModel: 'anthropic/claude-3.5-sonnet',
+  selectedModel: 'openai/gpt-4o-mini',
   theme: 'system',
   editorTheme: 'vs-dark',
   fontSize: 14,
   autoSave: true,
   recentLanguages: ['javascript', 'typescript', 'python'],
+  rememberApiKey: false,
 };
 
 export function useSettings() {
@@ -91,6 +92,18 @@ export function useSettings() {
     []
   );
 
+  const clearSetting = useCallback(async (key: SettingKey) => {
+    setSettings((prev) => ({ ...prev, [key]: DEFAULT_SETTINGS[key] }));
+    await withStorage(
+      async () => {
+        await db.settings.delete(key as string);
+      },
+      (err) => {
+        setStorageError(err);
+      }
+    );
+  }, []);
+
   const clearSettings = useCallback(async () => {
     setSettings(DEFAULT_SETTINGS);
     await withStorage(
@@ -114,6 +127,7 @@ export function useSettings() {
     getSetting,
     setSetting,
     setSettingsBatch,
+    clearSetting,
     clearSettings,
     clearStorageError,
   };

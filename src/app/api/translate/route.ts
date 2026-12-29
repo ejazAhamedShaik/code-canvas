@@ -3,6 +3,8 @@ import { validateTranslationRequest } from '@/lib/validation/schema';
 import { translationService } from '@/lib/api/translation-service';
 import { rateLimit, getClientIp } from '@/lib/api/rate-limiter';
 
+const OAUTH_TOKEN_COOKIE = 'code_canvas_openrouter_token';
+
 export async function POST(req: NextRequest) {
   const { signal } = req;
 
@@ -42,7 +44,23 @@ export async function POST(req: NextRequest) {
 
   const { apiKey, ...translationRequest } = validation.data;
 
-  translationService.setOpenRouterApiKey(apiKey);
+  // Check for OAuth token cookie first
+  const oauthToken = req.cookies.get(OAUTH_TOKEN_COOKIE)?.value;
+
+  if (oauthToken) {
+    translationService.setOpenRouterOAuthToken(oauthToken);
+  } else if (apiKey) {
+    translationService.setOpenRouterApiKey(apiKey);
+  } else {
+    return NextResponse.json(
+      {
+        error: 'Authentication required',
+        code: 'missing_auth',
+        message: 'Please provide an API key or connect with OpenRouter.',
+      },
+      { status: 401 }
+    );
+  }
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {

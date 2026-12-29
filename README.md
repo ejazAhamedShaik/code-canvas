@@ -4,17 +4,19 @@ Code Canvas is a web app where users bring an OpenRouter or NVIDIA API key, tran
 
 ## Features
 
-| Feature                    | Description                                                                                  |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| **Code Translation**       | Translate between JavaScript, TypeScript, Python, and more using OpenRouter or NVIDIA models |
-| **Provider Adapters**      | Pluggable adapter pattern — OpenRouter and NVIDIA adapters implement a shared interface      |
-| **Monaco Editor**          | Full-featured code editor with syntax highlighting for multiple languages                    |
-| **Translation History**    | Persist translations to IndexedDB via Dexie — survives page refresh                          |
-| **Settings Persistence**   | API keys, model selection, theme, font size, and auto-save preferences stored locally        |
-| **Import/Export**          | Export translation history to JSON; import back on a clean browser                           |
-| **Storage Error Handling** | Graceful degradation when IndexedDB quota is exceeded or access is blocked                   |
-| **Prompt Builder**         | Language-aware system prompts with target-language idioms and strict output constraints      |
-| **Response Parser**        | Strips markdown code fences and conversational filler from model responses                   |
+| Feature                    | Description                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Code Translation**       | Translate between JavaScript, TypeScript, Python, and more using OpenRouter or NVIDIA models                                   |
+| **Provider Adapters**      | Pluggable adapter pattern — OpenRouter and NVIDIA adapters implement a shared interface                                        |
+| **API Keys**               | Users bring their own OpenRouter or NVIDIA API key via the UI; memory by default, opt-in to persist across refresh             |
+| **Example Translations**   | Pre-built example translations available without an API key — try before you sign in                                           |
+| **Monaco Editor**          | Full-featured code editor with syntax highlighting for multiple languages                                                      |
+| **Translation History**    | Persist translations to IndexedDB via Dexie — survives page refresh                                                            |
+| **Settings Persistence**   | Model selection, theme, font size, and auto-save preferences stored locally; API keys memory-only unless "Remember" is enabled |
+| **Import/Export**          | Export translation history to JSON; import back on a clean browser                                                             |
+| **Storage Error Handling** | Graceful degradation when IndexedDB quota is exceeded or access is blocked                                                     |
+| **Prompt Builder**         | Language-aware system prompts with target-language idioms and strict output constraints                                        |
+| **Response Parser**        | Strips markdown code fences and conversational filler from model responses                                                     |
 
 ## Tech Stack
 
@@ -122,6 +124,23 @@ src/
 | 405         | `method_not_allowed`   | Only POST accepted                             |
 
 Error responses include a `code` field for programmatic handling and a `message` field for display.
+
+### OpenRouter OAuth (PKCE)
+
+Users can connect to OpenRouter without pasting an API key by using OAuth PKCE:
+
+1. Click **"Connect with OpenRouter"** on the translation page
+2. You're redirected to OpenRouter to authorize Code Canvas
+3. OpenRouter redirects back with an authorization code
+4. The callback exchanges the code for an access token (stored in an httpOnly cookie)
+5. The translate endpoint uses the OAuth token automatically — no API key needed
+
+OAuth routes:
+
+| Endpoint                         | Method | Description                                      |
+| -------------------------------- | ------ | ------------------------------------------------ |
+| `/api/auth/openrouter/authorize` | GET    | Initiates OAuth PKCE flow                        |
+| `/api/auth/openrouter/callback`  | GET    | Handles OAuth callback, exchanges code for token |
 
 ### Rate Limiting
 

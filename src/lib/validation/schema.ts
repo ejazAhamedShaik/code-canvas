@@ -41,7 +41,7 @@ export const TranslationRequestSchema = z.object({
   model: z.string().min(1, 'Model is required'),
   temperature: z.number().min(0).max(2).optional().default(0.3),
   maxTokens: z.number().int().positive().optional().default(4000),
-  apiKey: z.string().min(1, 'API key is required'),
+  apiKey: z.string().min(1, 'API key is required').optional(),
 });
 
 export type TranslationRequestInput = z.infer<typeof TranslationRequestSchema>;
