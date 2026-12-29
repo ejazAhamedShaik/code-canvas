@@ -25,6 +25,58 @@ export default function TranslatePage() {
 
   const { isReady, getSetting, setSetting, clearSetting } = useSettings();
 
+  // Example translations for users without an API key
+  const exampleTranslations = [
+    {
+      id: 'js-to-py-1',
+      sourceCode: 'function add(a, b) {\n  return a + b;\n}\n\nconsole.log(add(2, 3));',
+      targetCode: 'def add(a, b):\n    return a + b\n\nprint(add(2, 3))',
+      sourceLanguage: 'javascript' as SupportedLanguage,
+      targetLanguage: 'python' as SupportedLanguage,
+      title: 'JavaScript → Python: Simple add function',
+    },
+    {
+      id: 'py-to-js-1',
+      sourceCode: 'def greet(name):\n    return f"Hello, {name}!"\n\nprint(greet("World"))',
+      targetCode:
+        'function greet(name) {\n  return `Hello, ${name}!`;\n}\n\nconsole.log(greet("World"));',
+      sourceLanguage: 'python' as SupportedLanguage,
+      targetLanguage: 'javascript' as SupportedLanguage,
+      title: 'Python → JavaScript: Greeting function',
+    },
+    {
+      id: 'js-to-ts-1',
+      sourceCode:
+        'const processData = (items) => {\n  return items.filter(item => item.active).map(item => item.value);\n};',
+      targetCode:
+        'type Item = {\n  id: number;\n  active: boolean;\n  value: number;\n};\n\nconst processData = (items: Item[]): number[] => {\n  return items.filter(item => item.active).map(item => item.value);\n};',
+      sourceLanguage: 'javascript' as SupportedLanguage,
+      targetLanguage: 'typescript' as SupportedLanguage,
+      title: 'JavaScript → TypeScript: Add type annotations',
+    },
+    {
+      id: 'ts-to-js-1',
+      sourceCode:
+        'function formatPrice(price: number, currency: string = "USD"): string {\n  return new Intl.NumberFormat("en-US", {\n    style: "currency",\n    currency: currency,\n  }).format(price);\n}',
+      targetCode:
+        'function formatPrice(price, currency = "USD") {\n  return new Intl.NumberFormat("en-US", {\n    style: "currency",\n    currency: currency,\n  }).format(price);\n}',
+      sourceLanguage: 'typescript' as SupportedLanguage,
+      targetLanguage: 'javascript' as SupportedLanguage,
+      title: 'TypeScript → JavaScript: Remove type annotations',
+    },
+  ];
+
+  const loadExample = (example: (typeof exampleTranslations)[number]) => {
+    setSourceCode(example.sourceCode);
+    setTargetCode(example.targetCode);
+    setSourceLanguage(example.sourceLanguage);
+    setTargetLanguage(example.targetLanguage);
+    setStreamedCode('');
+    setStreamingError(null);
+  };
+
+  const hasApiKey = Boolean(apiKey || oauthConnected);
+
   // Load remembered API key from settings on mount
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
@@ -310,6 +362,12 @@ export default function TranslatePage() {
               {isTranslating ? 'Translating...' : 'Translate'}
             </button>
           </form>
+          <a
+            href="/dashboard/history"
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+          >
+            View History
+          </a>
         </div>
       </header>
 
@@ -400,6 +458,61 @@ export default function TranslatePage() {
             <div>
               <h3 className="font-semibold text-red-800 dark:text-red-200">Translation Error</h3>
               <p className="mt-1 text-sm text-red-700 dark:text-red-300">{streamingError}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!hasApiKey && !streamedCode && (
+        <div className="mt-6 rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-500 dark:bg-blue-900/20">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-start gap-3">
+              <svg
+                className="mt-0.5 h-5 w-5 text-blue-600 dark:text-blue-400"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-2-2l-1.586-1.586a2 2 0 01-2.828 0L4 14m0 0h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2 2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                />
+              </svg>
+              <div>
+                <h3 className="font-semibold text-blue-800 dark:text-blue-200">
+                  Try example translations
+                </h3>
+                <p className="mt-1 text-sm text-blue-700 dark:text-blue-300">
+                  No API key configured. Try out these example translations to see how it works:
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+              {exampleTranslations.map((example) => (
+                <button
+                  key={example.id}
+                  onClick={() => loadExample(example)}
+                  className="flex cursor-pointer flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 transition-colors hover:bg-blue-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+                >
+                  <div className="flex items-start gap-2">
+                    <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                      {example.sourceLanguage}
+                    </span>
+                    <span className="text-xs text-gray-400 dark:text-gray-500">→</span>
+                    <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
+                      {example.targetLanguage}
+                    </span>
+                  </div>
+                  <div className="truncate text-sm text-gray-900 dark:text-gray-100">
+                    {example.title}
+                  </div>
+                  <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    <pre className="whitespace-pre-wrap">{example.sourceCode.slice(0, 60)}</pre>
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
         </div>
