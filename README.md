@@ -10,6 +10,7 @@ Code Canvas is a web app where users bring an OpenRouter or NVIDIA API key, tran
 | **Provider Adapters**      | Pluggable adapter pattern — OpenRouter and NVIDIA adapters implement a shared interface                                        |
 | **API Keys**               | Users bring their own OpenRouter or NVIDIA API key via the UI; memory by default, opt-in to persist across refresh             |
 | **Example Translations**   | Pre-built example translations available without an API key — try before you sign in                                           |
+| **Model Comparison**       | Run two models side by side with independent translation — one failure does not stop the other                                 |
 | **Monaco Editor**          | Full-featured code editor with syntax highlighting for multiple languages                                                      |
 | **Translation History**    | Persist translations to IndexedDB via Dexie — survives page refresh                                                            |
 | **Settings Persistence**   | Model selection, theme, font size, and auto-save preferences stored locally; API keys memory-only unless "Remember" is enabled |
